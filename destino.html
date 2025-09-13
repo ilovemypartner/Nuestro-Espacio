@@ -1,0 +1,301 @@
+<!doctype html>
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Our space</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#60a5fa; --glass: rgba(255,255,255,0.04);
+      --radius:14px; --maxw:1100px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; background:linear-gradient(180deg,#071024 0%, #07183a 60%); color:#e6eef8; display:flex; align-items:flex-start; justify-content:center; padding:32px;
+    }
+    .container{width:100%; max-width:var(--maxw); display:grid; grid-template-columns:320px 1fr; gap:20px}/* SIDEBAR (Perfil) */
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:var(--radius); padding:18px; box-shadow:0 6px 24px rgba(2,6,23,0.6);}
+.profile .avatar-wrap{display:flex; gap:12px; align-items:center}
+.avatar{width:86px; height:86px; border-radius:50%; overflow:hidden; background:var(--glass); display:inline-block; border:2px solid rgba(255,255,255,0.06)}
+.avatar img{width:100%; height:100%; object-fit:cover}
+.profile h2{margin:0 0 6px 0; font-size:18px}
+.profile p{margin:0; color:var(--muted); font-size:13px}
+.field{margin-top:12px}
+label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+input[type=text], textarea{width:100%; background:transparent; border:1px dashed rgba(255,255,255,0.04); padding:8px 10px; color:inherit; border-radius:8px}
+textarea{resize:vertical; min-height:70px}
+.btn{display:inline-block; padding:8px 12px; border-radius:10px; background:var(--accent); color:#07203a; font-weight:600; border:none; cursor:pointer}
+.btn.ghost{background:transparent; border:1px solid rgba(255,255,255,0.04); color:var(--muted)}
+
+/* FEED */
+.feed{display:flex; flex-direction:column; gap:16px}
+.new-post{display:flex; gap:12px; align-items:flex-start}
+.new-post textarea{flex:1}
+.post{background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01)); padding:14px; border-radius:12px}
+.post .meta{display:flex; gap:12px; align-items:center}
+.post .meta .name{font-weight:700}
+.post .content{margin-top:8px; white-space:pre-wrap}
+.post .actions{margin-top:10px; display:flex; gap:8px}
+.comments{margin-top:12px; border-top:1px solid rgba(255,255,255,0.02); padding-top:10px; display:flex; flex-direction:column; gap:8px}
+.comment{display:flex; gap:10px; align-items:flex-start}
+.comment .text{background:rgba(255,255,255,0.02); padding:8px 10px; border-radius:10px}
+
+/* small screens */
+@media (max-width:880px){
+  .container{grid-template-columns:1fr; padding:12px}
+  .profile{order:2}
+}
+
+/* tiny helpers */
+.small{font-size:12px; color:var(--muted)}
+.muted{color:var(--muted)}
+
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- SIDEBAR: Perfil -->
+    <aside class="card profile" aria-label="Panel de perfil">
+      <div class="avatar-wrap">
+        <div class="avatar" id="avatarPreview">
+          <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='100%' height='100%' fill='%230b1220'/><text x='50%' y='54%' font-size='40' fill='%2360a5fa' text-anchor='middle' dominant-baseline='middle'>👤</text></svg>" alt="Avatar"/>
+        </div>
+        <div style="flex:1">
+          <h2 id="profileName">Anon</h2>
+          <p id="profileBio" class="small muted">Sin descripción</p>
+        </div>
+      </div><div class="field">
+    <label for="nameInput">Nombre</label>
+    <input id="nameInput" type="text" placeholder="Tu nombre público" />
+  </div>
+  <div class="field">
+    <label for="bioInput">Biografía</label>
+    <textarea id="bioInput" placeholder="Algo sobre ti..."></textarea>
+  </div>
+  <div class="field">
+    <label for="avatarInput">Foto de perfil</label>
+    <input id="avatarInput" type="file" accept="image/*" />
+  </div>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="btn" id="saveProfileBtn">Guardar perfil</button>
+    <button class="btn ghost" id="resetProfileBtn">Restablecer</button>
+  </div>
+</aside>
+
+<!-- FEED: publicar y ver posts -->
+<section class="feed">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0">Publicar</h3>
+      <span class="small muted">Perfil local — guardado en tu navegador</span>
+    </div>
+    <div class="new-post" style="margin-top:12px">
+      <textarea id="postText" placeholder="¿Qué estás pensando?" ></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px">
+      <button class="btn" id="publishBtn">Publicar</button>
+    </div>
+  </div>
+
+  <div id="postsContainer" aria-live="polite">
+    <!-- Posts se inyectan aquí -->
+  </div>
+</section>
+
+  </main>  <script>
+    // --- Helpers y estado local (persistido en localStorage) ---
+    const LS = {
+      profile: 'rs_demo_profile_v1',
+      posts: 'rs_demo_posts_v1'
+    }
+
+    function readLS(key, fallback){
+      try{const v = localStorage.getItem(key); return v? JSON.parse(v): fallback}catch(e){return fallback}
+    }
+    function writeLS(key, val){localStorage.setItem(key, JSON.stringify(val))}
+
+    // Estado en memoria
+    let profile = readLS(LS.profile, {name:'Anon', bio:'Sin descripción', avatar:null});
+    let posts = readLS(LS.posts, []);
+
+    // Elementos
+    const avatarPreview = document.getElementById('avatarPreview')
+    const profileNameEl = document.getElementById('profileName')
+    const profileBioEl = document.getElementById('profileBio')
+    const nameInput = document.getElementById('nameInput')
+    const bioInput = document.getElementById('bioInput')
+    const avatarInput = document.getElementById('avatarInput')
+    const saveProfileBtn = document.getElementById('saveProfileBtn')
+    const resetProfileBtn = document.getElementById('resetProfileBtn')
+
+    const postText = document.getElementById('postText')
+    const publishBtn = document.getElementById('publishBtn')
+    const postsContainer = document.getElementById('postsContainer')
+
+    // --- UI renderers ---
+    function renderProfile(){
+      profileNameEl.textContent = profile.name || 'Anon'
+      profileBioEl.textContent = profile.bio || 'Sin descripción'
+      nameInput.value = profile.name || ''
+      bioInput.value = profile.bio || ''
+      // avatar
+      const img = avatarPreview.querySelector('img')
+      img.src = profile.avatar || img.src
+    }
+
+    function timeAgo(ts){
+      const s = Math.floor((Date.now()-ts)/1000)
+      if(s<60) return s+'s'
+      const m = Math.floor(s/60); if(m<60) return m+'m'
+      const h = Math.floor(m/60); if(h<24) return h+'h'
+      const d = Math.floor(h/24); return d+'d'
+    }
+
+    function renderPosts(){
+      postsContainer.innerHTML = ''
+      if(posts.length===0){
+        const empty = document.createElement('div')
+        empty.className='card muted'
+        empty.style.textAlign='center'
+        empty.style.padding='24px'
+        empty.textContent = 'No hay publicaciones aún. Sé el primero en publicar.'
+        postsContainer.appendChild(empty)
+        return
+      }
+
+      posts.slice().reverse().forEach(post => {
+        const el = document.createElement('article')
+        el.className = 'post card'
+        el.innerHTML = `
+          <div class="meta">
+            <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--glass)"><img src="${post.avatar||''}" alt="avatar" style="width:100%;height:100%;object-fit:cover"></div>
+            <div style="flex:1">
+              <div class="name">${escapeHtml(post.name)}</div>
+              <div class="small muted">${timeAgo(post.ts)}</div>
+            </div>
+          </div>
+          <div class="content">${escapeHtml(post.content)}</div>
+          <div class="actions">
+            <button class="btn ghost" data-action="toggleComments" data-id="${post.id}">Comentar</button>
+            <button class="btn ghost" data-action="deletePost" data-id="${post.id}">Eliminar</button>
+          </div>
+          <div class="comments" id="comments-${post.id}" style="display:none">
+            <div class="small muted">Comentarios</div>
+            <div class="comments-list">
+              ${post.comments.map(c=>`<div class="comment"><div style='width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--glass)'><img src='${c.avatar||''}' style='width:100%;height:100%;object-fit:cover'></div><div class='text'><strong style='display:block'>${escapeHtml(c.name)}</strong><div class='small'>${escapeHtml(c.text)}</div></div></div>`).join('')}
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <input placeholder="Escribe un comentario..." data-newcomment-for="${post.id}" style="flex:1;border-radius:10px;padding:8px;background:transparent;border:1px dashed rgba(255,255,255,0.04);color:inherit">
+              <button class="btn" data-action="addComment" data-id="${post.id}">Responder</button>
+            </div>
+          </div>
+        `
+        postsContainer.appendChild(el)
+      })
+    }
+
+    // --- Event hooks ---
+    avatarInput.addEventListener('change', e=>{
+      const f = e.target.files && e.target.files[0]
+      if(!f) return
+      const reader = new FileReader()
+      reader.onload = ()=>{
+        // preview but don't save until Guardar
+        avatarPreview.querySelector('img').src = reader.result
+        // temporarily set profile.avatar so user sees
+        profile.avatar = reader.result
+      }
+      reader.readAsDataURL(f)
+    })
+
+    saveProfileBtn.addEventListener('click', ()=>{
+      profile.name = nameInput.value.trim() || 'Anon'
+      profile.bio = bioInput.value.trim() || 'Sin descripción'
+      // avatar already set by preview if chosen
+      writeLS(LS.profile, profile)
+      renderProfile()
+      toast('Perfil guardado localmente')
+    })
+
+    resetProfileBtn.addEventListener('click', ()=>{
+      if(!confirm('Restablecer perfil a valores por defecto?')) return
+      profile = {name:'Anon', bio:'Sin descripción', avatar:null}
+      writeLS(LS.profile, profile)
+      renderProfile()
+    })
+
+    publishBtn.addEventListener('click', ()=>{
+      const text = postText.value.trim()
+      if(!text) { alert('Escribe algo antes de publicar.'); return }
+      const p = {
+        id: 'p_'+Date.now(),
+        name: profile.name || 'Anon',
+        avatar: profile.avatar || '',
+        content: text,
+        ts: Date.now(),
+        comments: []
+      }
+      posts.push(p)
+      writeLS(LS.posts, posts)
+      postText.value=''
+      renderPosts()
+      toast('Publicación añadida')
+    })
+
+    postsContainer.addEventListener('click', e=>{
+      const act = e.target.getAttribute('data-action')
+      const id = e.target.getAttribute('data-id')
+      if(!act) return
+      if(act==='toggleComments'){
+        const el = document.getElementById('comments-'+id)
+        if(!el) return
+        el.style.display = el.style.display==='none'?'block':'none'
+      }else if(act==='addComment'){
+        const input = postsContainer.querySelector(`input[data-newcomment-for='${id}']`)
+        if(!input) return
+        const text = input.value.trim()
+        if(!text) { alert('Escribe un comentario'); return }
+        const c = {id:'c_'+Date.now(), name:profile.name||'Anon', avatar:profile.avatar||'', text, ts:Date.now()}
+        const postIdx = posts.findIndex(p=>p.id===id)
+        if(postIdx===-1) return
+        posts[postIdx].comments.push(c)
+        writeLS(LS.posts, posts)
+        renderPosts()
+        toast('Comentario publicado')
+      }else if(act==='deletePost'){
+        if(!confirm('¿Eliminar esta publicación?')) return
+        posts = posts.filter(p=>p.id!==id)
+        writeLS(LS.posts, posts)
+        renderPosts()
+      }
+    })
+
+    // small toast
+    function toast(msg){
+      const t = document.createElement('div')
+      t.textContent = msg; t.style.position='fixed'; t.style.right='20px'; t.style.bottom='20px'; t.style.padding='10px 14px'; t.style.borderRadius='10px'; t.style.background='rgba(6,18,36,0.8)'; t.style.border='1px solid rgba(255,255,255,0.03)'; t.style.boxShadow='0 6px 20px rgba(2,6,23,0.5)'
+      document.body.appendChild(t)
+      setTimeout(()=>{t.style.transition='opacity .4s'; t.style.opacity='0'; setTimeout(()=>t.remove(),400)},1400)
+    }
+
+    // basic XSS safe helper
+    function escapeHtml(s){
+      if(!s && s!==0) return ''
+      return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;')
+        .replace(/'/g,'&#39;')
+    }
+
+    // --- Init ---
+    renderProfile()
+    renderPosts()
+
+    // Optional: expose a debug method in console
+    window._rs = {profile, posts, save:()=>{writeLS(LS.profile,profile); writeLS(LS.posts,posts)}}
+  </script></body>
+</html>
